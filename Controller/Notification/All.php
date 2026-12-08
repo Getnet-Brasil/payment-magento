@@ -13,6 +13,7 @@ use Getnet\PaymentMagento\Gateway\Config\Config;
 use Getnet\PaymentMagento\Gateway\Config\ConfigBoleto;
 use Getnet\PaymentMagento\Gateway\Config\ConfigPix;
 use Getnet\PaymentMagento\Gateway\Http\Client\PaymentInfoClient;
+use Getnet\PaymentMagento\Model\Notification\CallbackToken;
 use Getnet\PaymentMagento\Model\PixBiometric\StatusUpdater;
 use InvalidArgumentException;
 use Magento\Framework\Api\SearchCriteriaBuilder;
@@ -172,6 +173,11 @@ class All extends Action implements CsrfAwareActionInterface
     protected $paymentInfoClient;
 
     /**
+     * @var CallbackToken
+     */
+    protected $callbackToken;
+
+    /**
      * @param Context                        $context
      * @param Logger                         $logger
      * @param OrderInterfaceFactory          $orderFactory
@@ -188,6 +194,7 @@ class All extends Action implements CsrfAwareActionInterface
      * @param Json                           $json
      * @param StatusUpdater                  $statusUpdater
      * @param PaymentInfoClient              $paymentInfoClient
+     * @param CallbackToken                  $callbackToken
      *
      * @SuppressWarnings(PHPMD.ExcessiveParameterList)
      */
@@ -207,7 +214,8 @@ class All extends Action implements CsrfAwareActionInterface
         InvoiceService $invoiceService,
         Json $json,
         StatusUpdater $statusUpdater,
-        PaymentInfoClient $paymentInfoClient
+        PaymentInfoClient $paymentInfoClient,
+        CallbackToken $callbackToken
     ) {
         $this->logger = $logger;
         $this->orderFactory = $orderFactory;
@@ -224,6 +232,7 @@ class All extends Action implements CsrfAwareActionInterface
         $this->json = $json;
         $this->statusUpdater = $statusUpdater;
         $this->paymentInfoClient = $paymentInfoClient;
+        $this->callbackToken = $callbackToken;
         parent::__construct($context);
     }
 
@@ -374,7 +383,10 @@ class All extends Action implements CsrfAwareActionInterface
     }
 
     /**
-     * API V2: no payment query for Pix/Boleto, the notification is bound to the order.
+     * API V2: no payment query for Pix/Boleto and no signature on the notification.
+     *
+     * The notification is authenticated by the secret token of the callback URL registered in the
+     * Getnet dashboard (seller id and payment id are not secrets), then bound to the order.
      *
      * @param Order                         $order
      * @param \Magento\Framework\DataObject $getnetData
@@ -383,10 +395,17 @@ class All extends Action implements CsrfAwareActionInterface
      */
     public function resolveV2StatusUpdate(Order $order, $getnetData)
     {
+        // Route/query param of the registered URL only, never the JSON body
+        if (!$this->callbackToken->isValid($this->getRequest()->getParam(CallbackToken::PARAM))) {
+            return $this->createRejectedResult();
+        }
+
         $amount = $getnetData->getAmount();
 
-        if (is_numeric($amount) && !$this->isExpectedAmount($order, (int) $amount)) {
-            return $this->createRejectedResult();
+        if ($amount !== null && $amount !== '') {
+            if (!is_numeric($amount) || !$this->isExpectedAmount($order, (int) $amount)) {
+                return $this->createRejectedResult();
+            }
         }
 
         return $this->resolveStatusUpdate(strtoupper((string) $getnetData->getStatus()), $order);

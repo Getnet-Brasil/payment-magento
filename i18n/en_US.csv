@@ -484,3 +484,4 @@ transaction_link_identifier,Transaction Link Identifier
 "Internal error.","Internal error."
 "Invalid amount for installment calculation.","Invalid amount for installment calculation."
 "Invalid installment selection.","Invalid installment selection."
+"Only this URL is accepted. If the registered URL has no token, register this one again.","Only this URL is accepted. If the registered URL has no token, register this one again."
