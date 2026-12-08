@@ -9,6 +9,7 @@
 namespace Getnet\PaymentMagento\Observer;
 
 use Getnet\PaymentMagento\Api\Data\InstallmentSelectedInterface;
+use Getnet\PaymentMagento\Model\Interest\InstallmentGuard;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
 
@@ -17,6 +18,19 @@ use Magento\Framework\Event\ObserverInterface;
  */
 class CovertInterestToOrderObserver implements ObserverInterface
 {
+    /**
+     * @var InstallmentGuard
+     */
+    private $installmentGuard;
+
+    /**
+     * @param InstallmentGuard $installmentGuard
+     */
+    public function __construct(InstallmentGuard $installmentGuard)
+    {
+        $this->installmentGuard = $installmentGuard;
+    }
+
     /**
      * Excecute convert interest.
      *
@@ -33,6 +47,11 @@ class CovertInterestToOrderObserver implements ObserverInterface
 
         $interest = $quote->getData(InstallmentSelectedInterface::GETNET_INTEREST_AMOUNT);
         $baseInterest = $quote->getData(InstallmentSelectedInterface::BASE_GETNET_INTEREST_AMOUNT);
+
+        if (!$this->installmentGuard->isInterestMethod((string) $quote->getPayment()->getMethod())) {
+            $interest = 0;
+            $baseInterest = 0;
+        }
         $order->setData(InstallmentSelectedInterface::GETNET_INTEREST_AMOUNT, $interest);
         $order->setData(InstallmentSelectedInterface::BASE_GETNET_INTEREST_AMOUNT, $baseInterest);
     }

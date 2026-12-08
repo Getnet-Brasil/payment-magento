@@ -36,6 +36,19 @@ class InstallmentGuard
 
     public const METHOD_TWO_CC = 'getnet_paymentmagento_two_cc';
 
+    public const METHOD_WALLET = 'getnet_paymentmagento_wallet';
+
+    /**
+     * Methods priced with installment interest; any other method must carry no interest.
+     */
+    public const INTEREST_METHODS = [
+        self::METHOD_CC,
+        self::METHOD_CC_VAULT,
+        self::METHOD_GOOGLEPAY,
+        self::METHOD_WALLET,
+        self::METHOD_TWO_CC,
+    ];
+
     /**
      * Rounding tolerance between amounts.
      */
@@ -77,19 +90,56 @@ class InstallmentGuard
         $payment = $quote->getPayment();
         $method = $payment ? (string) $payment->getMethod() : '';
 
-        if (in_array($method, [self::METHOD_CC, self::METHOD_CC_VAULT, self::METHOD_GOOGLEPAY], true)) {
+        if ($method === self::METHOD_TWO_CC) {
+            $this->validateTwoCards($quote);
+
+            return;
+        }
+
+        if ($this->isInterestMethod($method)) {
             $this->validateSingleCard($quote);
 
             return;
         }
 
-        if ($method === self::METHOD_TWO_CC) {
-            $this->validateTwoCards($quote);
+        $this->validateWithoutInterest($quote);
+    }
+
+    /**
+     * Whether the payment method is priced with installment interest.
+     *
+     * @param string|null $method
+     *
+     * @return bool
+     */
+    public function isInterestMethod(?string $method): bool
+    {
+        return in_array((string) $method, self::INTEREST_METHODS, true);
+    }
+
+    /**
+     * Methods without installments: no interest (or cash discount) may reach the order totals.
+     *
+     * @param Quote $quote
+     *
+     * @throws LocalizedException
+     *
+     * @return void
+     */
+    private function validateWithoutInterest(Quote $quote): void
+    {
+        $address = $quote->isVirtual() ? $quote->getBillingAddress() : $quote->getShippingAddress();
+        $totalInterest = $address ? (float) $address->getData('base_getnet_interest_amount') : 0.0;
+
+        if (abs($totalInterest) > self::TOLERANCE) {
+            $this->reject($quote, 'interest on a method without installments', [
+                'interest' => $totalInterest,
+            ]);
         }
     }
 
     /**
-     * Single card (also used by the saved-card and Google Pay methods).
+     * Single card (also used by the saved-card, Google Pay and wallet methods).
      *
      * @param Quote $quote
      *

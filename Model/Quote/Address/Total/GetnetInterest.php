@@ -10,6 +10,7 @@
 
 namespace Getnet\PaymentMagento\Model\Quote\Address\Total;
 
+use Getnet\PaymentMagento\Model\Interest\InstallmentGuard;
 use Magento\Checkout\Model\Session;
 use Magento\Framework\Phrase;
 use Magento\Quote\Api\Data\PaymentInterface;
@@ -40,20 +41,28 @@ class GetnetInterest extends AbstractTotal
     protected $payment;
 
     /**
+     * @var InstallmentGuard
+     */
+    private $installmentGuard;
+
+    /**
      * Payment GetnetInterest constructor.
      *
      * @param QuoteValidator   $quoteValidator
      * @param Session          $checkoutSession
      * @param PaymentInterface $payment
+     * @param InstallmentGuard $installmentGuard
      */
     public function __construct(
         QuoteValidator $quoteValidator,
         Session $checkoutSession,
-        PaymentInterface $payment
+        PaymentInterface $payment,
+        InstallmentGuard $installmentGuard
     ) {
         $this->quoteValidator = $quoteValidator;
         $this->checkoutSession = $checkoutSession;
         $this->payment = $payment;
+        $this->installmentGuard = $installmentGuard;
     }
 
     /**
@@ -76,8 +85,8 @@ class GetnetInterest extends AbstractTotal
             return $this;
         }
 
-        $psInterest = $quote->getGetnetInterestAmount();
-        $basePsInterest = $quote->getBaseGetnetInterestAmount();
+        $psInterest = $this->hasInterest($quote) ? (float) $quote->getGetnetInterestAmount() : 0.0;
+        $basePsInterest = $this->hasInterest($quote) ? (float) $quote->getBaseGetnetInterestAmount() : 0.0;
 
         $total->setGetnetInterestAmount($psInterest);
         $total->setBaseGetnetInterestAmount($basePsInterest);
@@ -89,6 +98,24 @@ class GetnetInterest extends AbstractTotal
         $total->setBaseGrandTotal((float) $total->getBaseGrandTotal());
 
         return $this;
+    }
+
+    /**
+     * Whether the stored interest applies to the quote's payment method.
+     *
+     * The interest endpoints are open to the cart owner, so a value stored there must never change
+     * the total of a method that is not priced with installments. While no method is chosen yet the
+     * interest is kept so the checkout summary can show it.
+     *
+     * @param Quote $quote
+     *
+     * @return bool
+     */
+    private function hasInterest(Quote $quote): bool
+    {
+        $method = (string) $quote->getPayment()->getMethod();
+
+        return $method === '' || $this->installmentGuard->isInterestMethod($method);
     }
 
     /**
@@ -125,7 +152,7 @@ class GetnetInterest extends AbstractTotal
         Total $total
     ) {
         $result = null;
-        $getnetInterest = $quote->getGetnetInterestAmount();
+        $getnetInterest = $this->hasInterest($quote) ? $quote->getGetnetInterestAmount() : 0;
         $labelByPsInterest = $this->getLabelByGetnetInterest($getnetInterest);
 
         if ($getnetInterest) {
