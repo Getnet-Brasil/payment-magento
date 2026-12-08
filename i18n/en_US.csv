@@ -482,3 +482,5 @@ authorized_at,Authorized At
 transaction_link_identifier,Transaction Link Identifier
 "The installment conditions have changed. Please select the installments again.","The installment conditions have changed. Please select the installments again."
 "Internal error.","Internal error."
+"Invalid amount for installment calculation.","Invalid amount for installment calculation."
+"Invalid installment selection.","Invalid installment selection."
