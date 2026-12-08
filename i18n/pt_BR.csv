@@ -490,3 +490,4 @@ transaction_link_identifier,Identificador do Link da Transação
 "Internal error.","Erro interno."
 "Invalid amount for installment calculation.","Valor inválido para o cálculo das parcelas."
 "Invalid installment selection.","Seleção de parcelas inválida."
+"Only this URL is accepted. If the registered URL has no token, register this one again.","Somente esta URL é aceita. Se a URL cadastrada não tiver o token, cadastre esta novamente."

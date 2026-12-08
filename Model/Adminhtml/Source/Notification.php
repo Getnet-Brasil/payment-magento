@@ -9,6 +9,7 @@
 namespace Getnet\PaymentMagento\Model\Adminhtml\Source;
 
 use Getnet\PaymentMagento\Gateway\Config\Config;
+use Getnet\PaymentMagento\Model\Notification\CallbackToken;
 use Magento\Framework\Data\Form\Element\AbstractElement;
 use Magento\Framework\Url;
 use Magento\Store\Model\StoreManagerInterface;
@@ -34,18 +35,26 @@ class Notification extends \Magento\Config\Block\System\Config\Form\Field
     protected $helperUrl;
 
     /**
+     * @var CallbackToken
+     */
+    protected $callbackToken;
+
+    /**
      * @param Config                $config
      * @param StoreManagerInterface $storeManager
      * @param Url                   $helperUrl
+     * @param CallbackToken         $callbackToken
      */
     public function __construct(
         Config $config,
         StoreManagerInterface $storeManager,
-        Url $helperUrl
+        Url $helperUrl,
+        CallbackToken $callbackToken
     ) {
         $this->config = $config;
         $this->storeManager = $storeManager;
         $this->helperUrl = $helperUrl;
+        $this->callbackToken = $callbackToken;
     }
 
     /**
@@ -63,7 +72,10 @@ class Notification extends \Magento\Config\Block\System\Config\Form\Field
         $output .= '<h2 class="getnet-sub-title">'.__('Configure credentials first').'</h2>';
         $output .= '</div>';
         if ($sellerId) {
-            $param = ['seller_id' => $sellerId];
+            $param = [
+                'seller_id'          => $sellerId,
+                CallbackToken::PARAM => $this->callbackToken->getOrCreate(),
+            ];
             $webhookUrl = $this->helperUrl->getUrl('getnet/notification/all', $param);
 
             $output = '<div class="getnet-featured-session">';
@@ -74,6 +86,10 @@ class Notification extends \Magento\Config\Block\System\Config\Form\Field
             $output .= '<div>'.
                 __('3rd - In any Callback request, paste the URL provided: <strong>%1</strong>', $webhookUrl)
             .'</div>';
+
+            $output .= '<div><strong>'
+                .__('Only this URL is accepted. If the registered URL has no token, register this one again.')
+            .'</strong></div>';
 
             $output .= '</div>';
 
